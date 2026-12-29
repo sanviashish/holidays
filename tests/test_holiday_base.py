@@ -2541,6 +2541,27 @@ class TestClosestHoliday(TestCase):
         self.assertEqual(us.years, {2024})
         self.assertEqual(set(us.keys()), keys_before)
 
+    def test_get_closest_holiday_date_limits(self):
+        for target, direction in ((date.min, "backward"), (date.max, "forward")):
+            with self.subTest(target=target, direction=direction):
+                calendar = HolidayBase()
+                self.assertIsNone(calendar.get_closest_holiday(target, direction))
+                self.assertEqual(calendar.years, {target.year})
+
+        # The boundary years may still contain a closer holiday.
+        calendar = HolidayBase()
+        calendar[date(date.max.year, 5, 1)] = "Late holiday"
+        calendar[date(date.min.year, 5, 2)] = "Early holiday"
+        self.assertEqual(
+            calendar.get_closest_holiday(date(date.max.year, 1, 1)),
+            (date(date.max.year, 5, 1), "Late holiday"),
+        )
+        self.assertEqual(
+            calendar.get_closest_holiday(date(date.min.year, 12, 31), "backward"),
+            (date(date.min.year, 5, 2), "Early holiday"),
+        )
+        self.assertEqual(calendar.years, {date.min.year, date.max.year})
+
     def test_get_closest_holiday_invalid_direction(self):
         self.assertRaises(
             AttributeError, lambda: HolidayBase().get_closest_holiday(direction="invalid")
