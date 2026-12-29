@@ -242,6 +242,15 @@ class TestIndia(CommonCountryTests, TestCase):
         )
         self._assertHinduHolidayHelper(name, dts)
 
+    def test_karnataka_mahavir_jayanti_2027(self):
+        name = "Mahavir Jayanti"
+        karnataka = India(years=2027, subdiv="KA", language="en_IN")
+        national = India(years=2027, language="en_IN")
+        self.assertIn(name, karnataka.get_list("2027-04-18"))
+        self.assertNotIn(name, karnataka.get_list("2027-04-19"))
+        self.assertIn(name, national.get_list("2027-04-19"))
+        self.assertNotIn(name, national.get_list("2027-04-18"))
+
     def test_buddha_purnima(self):
         name = "Buddha Purnima"
         dts = (
