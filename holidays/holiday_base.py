@@ -1463,6 +1463,8 @@ class HolidaySum(HolidayBase):
       may become lists.
     * If multiple holidays fall on the same date, their names are merged.
     * Holidays are generated (expanded) for all years included in the operands.
+    * Setting `observed` on the sum applies that setting to independent copies
+      of its calendars, leaving the original calendars unchanged.
     """
 
     country: str | list[str]  # type: ignore[assignment]
@@ -1472,7 +1474,7 @@ class HolidaySum(HolidayBase):
     subdiv: str | list[str] | None  # type: ignore[assignment]
     """Subdivisions included in the addition."""
     holidays: list[HolidayBase]
-    """The original HolidayBase objects included in the addition."""
+    """The calendars used to populate the sum."""
     years: set[int]
     """The years calculated."""
 
@@ -1544,6 +1546,17 @@ class HolidaySum(HolidayBase):
         obj.__dict__.pop("_entity_code", None)
 
         return obj
+
+    def __setattr__(self, key: str, value: Any) -> None:
+        if key == "observed" and getattr(self, "_initialized", False):
+            # The base setter rebuilds the sum from its operands. Detach them first
+            # so changing the sum never changes a source calendar or another sum.
+            operands = [operand.copy() for operand in self.holidays]
+            for operand in operands:
+                if operand.observed != value:
+                    operand.observed = value
+            self.holidays = operands
+        super().__setattr__(key, value)
 
     def _populate(self, year):
         for operand in self.holidays:
