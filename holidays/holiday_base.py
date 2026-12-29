@@ -1323,7 +1323,8 @@ class HolidayBase(dict[date, str]):
 
         This method removes all dates associated with a holiday name, so they are
         no longer considered holidays. The search by default is case-insensitive and
-        includes partial matches.
+        includes partial matches. A combined name must match the entire date's
+        holiday list, respecting the case sensitivity of the lookup.
 
         Args:
             holiday_name:
@@ -1346,6 +1347,11 @@ class HolidayBase(dict[date, str]):
             KeyError: if date is not a holiday.
         """
         use_exact_name = HOLIDAY_NAME_DELIMITER in holiday_name
+        if use_exact_name:
+            if lookup in ("contains", "startswith"):
+                lookup = "exact"
+            elif lookup in ("icontains", "istartswith"):
+                lookup = "iexact"
         if not (
             dts := self.get_named(
                 holiday_name, lookup=lookup, split_multiple_names=not use_exact_name
