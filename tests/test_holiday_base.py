@@ -1385,6 +1385,23 @@ class TestPopNamed(TestCase):
         for dt in self.hb.pop_named("New Year's Day"):
             self.assertNotIn(dt, self.hb)
 
+    def test_combined_name_requires_full_match(self):
+        first, second = date(2018, 4, 14), date(2022, 4, 14)
+        pair = HOLIDAY_NAME_DELIMITER.join(("Alpha", "Beta"))
+        triple = HOLIDAY_NAME_DELIMITER.join((pair, "Gamma"))
+        for lookup in ("contains", "exact", "startswith", "icontains", "iexact", "istartswith"):
+            with self.subTest(lookup=lookup):
+                hb = HolidayBase()
+                hb[first] = pair
+                hb[second] = triple
+                query = pair.lower() if lookup.startswith("i") else pair
+                self.assertEqual(hb.pop_named(query, lookup=lookup), [first])
+                self.assertNotIn(first, hb)
+                self.assertEqual(hb[second], triple)
+                with self.assertRaises(KeyError):
+                    hb.pop_named(query, lookup=lookup)
+                self.assertEqual(hb[second], triple)
+
     def test_multiple(self):
         dt = date(2022, 2, 22)
         holiday_name_1 = "Holiday Name 1"
