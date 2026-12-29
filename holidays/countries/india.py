@@ -373,7 +373,12 @@ class India(
             self._add_ram_navami(tr("Ram Navami"))
 
         # Mahavira's Birthday.
-        self._add_mahavir_jayanti(tr("Mahavir Jayanti"))
+        name = tr("Mahavir Jayanti")
+        if self._year == 2027 and self._normalized_subdiv == "KA":
+            # Karnataka notification DPAR 12 HHL 2026, note 1 (issue #4996).
+            self._add_holiday(name, APR, 18)
+        else:
+            self._add_mahavir_jayanti(name)
 
         # Buddha Purnima.
         self._add_buddha_purnima(tr("Buddha Purnima"))
