@@ -31,7 +31,7 @@ from holidays.calendars.gregorian import (
     WINTER_SOLSTICE,
 )
 from holidays.constants import HOLIDAY_NAME_DELIMITER, OPTIONAL, PUBLIC, SCHOOL
-from holidays.countries import HK, IM, JP, LV, NO, SA, SJ, UA, US
+from holidays.countries import CA, HK, IM, JP, LV, NO, SA, SJ, UA, US
 from holidays.financial import XSAU, XWAR
 from holidays.groups.christian import ChristianHolidays
 from holidays.groups.custom import StaticHolidays
@@ -1208,6 +1208,35 @@ class TestHolidaySum(TestCase):
         self.assertSetEqual(jp.years, {2021})
         self.assertNotIn("2024-05-07", hb_combined)
         self.assertNotIn("2024-05-07", jp)
+
+    def test_toggle_observed(self):
+        us, ca = US(years=2027), CA(years=2027)
+        combined = us + ca
+        original = dict(combined)
+        combined.observed = False
+        expected = US(years=2027, observed=False) + CA(years=2027, observed=False)
+        self.assertEqual(dict(combined), dict(expected))
+        self.assertNotEqual(dict(combined), original)
+        self.assertTrue(us.observed)
+        self.assertTrue(ca.observed)
+        self.assertEqual(dict(us + ca), original)
+
+        combined.observed = True
+        self.assertEqual(dict(combined), original)
+
+    def test_observed_lazy_nested_sum(self):
+        first = CountryStub1(observed=False)
+        second = CountryStub2()
+        combined = (first + second) + CountryStub3()
+        combined.observed = False
+        self.assertNotIn("2023-01-02", combined)
+        self.assertIn("2023-01-01", combined)
+        self.assertEqual(combined.years, {2023})
+        self.assertFalse(first.years)
+        self.assertTrue(second.observed)
+        combined.observed = True
+        self.assertIn("2023-01-02", combined)
+        self.assertFalse(first.observed)
 
     def test_args(self):
         self.hb_1 = CountryStub1(years=2014, subdiv="Subdiv 1")
