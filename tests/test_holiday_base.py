@@ -13,6 +13,7 @@
 import copy
 import pickle
 from datetime import date, datetime, timedelta
+from gettext import NullTranslations
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -2338,6 +2339,61 @@ class TestSubstitutedHolidays(TestCase):
             substituted_date_format = "%d/%m/%Y"
 
         self.assertRaises(ValueError, lambda: self.CountryStub(SubstitutedHolidays))
+
+
+class TestTranslationFallback(TestCase):
+    class Country(HolidayBase):
+        country = "AA"
+
+    class ParentMarket(HolidayBase):
+        market = "PARENT"
+
+    class ChildMarket(HolidayBase):
+        market = "CHILD"
+
+    def test_translation_precedence(self):
+        class Catalog(NullTranslations):
+            def __init__(self, messages):
+                super().__init__()
+                self.messages = messages
+
+            def gettext(self, message):
+                if message in self.messages:
+                    return self.messages[message]
+                return super().gettext(message)
+
+        catalogs = {
+            "CHILD": Catalog({"shared": "child"}),
+            "PARENT": Catalog({"shared": "parent", "regional": "parent"}),
+            "AA": Catalog({"regional": "country", "national": "country"}),
+        }
+        with (
+            patch.object(self.ChildMarket, "parent_entity", self.ParentMarket),
+            patch.object(self.ParentMarket, "parent_entity", self.Country),
+            patch(
+                "holidays.holiday_base.translation", side_effect=lambda code, **kw: catalogs[code]
+            ),
+        ):
+            calendar = self.ChildMarket()
+            self.assertEqual(calendar.tr("shared"), "child")
+            self.assertEqual(calendar.tr("regional"), "parent")
+            self.assertEqual(calendar.tr("national"), "country")
+            self.assertEqual(calendar.tr("unknown"), "unknown")
+
+    def test_cyclic_parent_references(self):
+        with (
+            patch.object(self.ChildMarket, "parent_entity", self.ParentMarket),
+            patch.object(self.ParentMarket, "parent_entity", self.Country),
+            patch.object(self.Country, "parent_entity", self.ParentMarket),
+            patch(
+                "holidays.holiday_base.translation",
+                side_effect=[NullTranslations() for _ in range(3)],
+            ) as load,
+        ):
+            self.ChildMarket()
+            self.assertEqual(
+                [call.args[0] for call in load.call_args_list], ["CHILD", "PARENT", "AA"]
+            )
 
 
 class TestWorkdays(TestCase):
