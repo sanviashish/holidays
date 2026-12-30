@@ -147,7 +147,7 @@ class HolidayBase(dict[date, str]):
     end_year: int = DEFAULT_END_YEAR
     """End year of holidays presence for this entity."""
     parent_entity: type["HolidayBase"] | None = None
-    """Optional parent entity to reference as a base."""
+    """Optional parent entity. Translations fall back to each ancestor in order."""
 
     def _normalize_categories(self, categories: CategoryArg | None) -> set[str]:
         """Normalize and validate the given holiday categories.
@@ -834,8 +834,11 @@ class HolidayBase(dict[date, str]):
                 languages=languages,
                 localedir=locale_directory,
             )
-            # Add a fallback if entity has parent translations.
-            if parent_entity := self.parent_entity:
+            # Prefer the nearest translation and stop if a parent chain cycles.
+            parent_entity = self.parent_entity
+            seen: set[type[HolidayBase]] = {type(self)}
+            while parent_entity is not None and parent_entity not in seen:
+                seen.add(parent_entity)
                 entity_translation.add_fallback(
                     translation(
                         getattr(parent_entity, "country", None)
@@ -845,6 +848,7 @@ class HolidayBase(dict[date, str]):
                         localedir=locale_directory,
                     )
                 )
+                parent_entity = parent_entity.parent_entity
             self.tr = entity_translation.gettext
         else:
             self.tr = gettext
